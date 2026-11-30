@@ -1,6 +1,6 @@
 # Changelog #
 
-## 1.0.19 (Unreleased)
+## 1.0.20 (Unreleased)
 
 - support Svelte 5 while retaining Svelte 3 and 4 compatibility
 - fix: provide a working updater to readable and writable start callbacks
