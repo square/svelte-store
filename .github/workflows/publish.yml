@@ -1,0 +1,70 @@
+name: Publish
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-publish
+  cancel-in-progress: false
+
+jobs:
+  test:
+    if: github.ref == 'refs/heads/main'
+    uses: $/.github/workflows/test.yml
+
+  publish:
+    if: github.repository == 'square/svelte-store'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.16.0'
+          registry-url: https://registry.npmjs.org
+      - name: Check whether this version needs publishing
+        id: release
+        run: |
+          node --input-type=commonjs <<'NODE'
+          const assert = require('node:assert/strict');
+          const { execFileSync } = require('node:child_process');
+          const { appendFileSync } = require('node:fs');
+          const pkg = require('./package.json');
+          assert.equal(pkg.name, '@square/svelte-store');
+          assert.match(pkg.version, /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/);
+
+          const result = execFileSync('npm', [
+            'view', pkg.name, 'versions', '--json',
+            '--registry=https://registry.npmjs.org',
+          ], { encoding: 'utf8' });
+          const versions = JSON.parse(result);
+          assert(Array.isArray(versions) && versions.length > 0);
+          assert(versions.every(version => typeof version === 'string'));
+
+          const publish = !versions.includes(pkg.version);
+          appendFileSync(process.env.GITHUB_OUTPUT, `publish=${publish}\n`);
+          console.log(`${pkg.name}@${pkg.version}: ${publish ? 'ready to publish' : 'already published; skipping'}`);
+          NODE
+      - name: Prepare package managers
+        if: steps.release.outputs.publish == 'true'
+        run: |
+          corepack enable
+          corepack prepare yarn@1.22.22 --activate
+      - run: yarn install --frozen-lockfile
+        if: steps.release.outputs.publish == 'true'
+      - name: Build and inspect release contents
+        if: steps.release.outputs.publish == 'true'
+        run: npm publish --dry-run --access public --registry=https://registry.npmjs.org
+      - name: Publish using npm Trusted Publishing
+        if: steps.release.outputs.publish == 'true'
+        run: npm publish --access public --registry=https://registry.npmjs.org
