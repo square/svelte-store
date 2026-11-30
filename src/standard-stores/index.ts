@@ -182,9 +182,11 @@ export const writable = <T>(
   };
 
   const update = (updater: Updater<T>) => {
-    const newValue = updater(get(thisStore));
-    thisStore.set(newValue);
-    updateLoadPromise(newValue);
+    thisStore.update((value) => {
+      const newValue = updater(value);
+      updateLoadPromise(newValue);
+      return newValue;
+    });
   };
 
   return {

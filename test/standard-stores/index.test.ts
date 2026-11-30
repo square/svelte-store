@@ -102,6 +102,39 @@ describe('synchronous derived', () => {
 
 describe('readable/writable stores', () => {
   it.each([readable, writable])(
+    'does not restart when a start notifier update completes after unsubscribe',
+    async (createStore) => {
+      const stop = vi.fn();
+      let updateFromStart: (updater: (value: number) => number) => void;
+      const start = vi.fn((_set, update) => {
+        updateFromStart = update;
+        return stop;
+      });
+      const store = createStore<number>(undefined, start);
+      const subscriber = vi.fn();
+      const unsubscribe = store.subscribe(subscriber);
+      const completion = Promise.resolve().then(() => {
+        updateFromStart((value) => (value ?? 0) + 1);
+      });
+
+      unsubscribe();
+      await completion;
+
+      expect(start).toHaveBeenCalledTimes(1);
+      expect(stop).toHaveBeenCalledTimes(1);
+      expect(subscriber).toHaveBeenCalledTimes(1);
+
+      const nextSubscriber = vi.fn();
+      const unsubscribeAgain = store.subscribe(nextSubscriber);
+      expect(nextSubscriber).toHaveBeenLastCalledWith(1);
+      await expect(store.load()).resolves.toBe(1);
+      expect(start).toHaveBeenCalledTimes(2);
+      unsubscribeAgain();
+      expect(stop).toHaveBeenCalledTimes(2);
+    }
+  );
+
+  it.each([readable, writable])(
     'allows the start notifier to update synchronously',
     async (createStore) => {
       const store = createStore(1, (_set, update) => {
@@ -136,6 +169,17 @@ describe('readable/writable stores', () => {
   );
 
   describe('writable', () => {
+    it('updates without starting subscriptions and tracks the loaded value', async () => {
+      const start = vi.fn();
+      const store = writable<number>(undefined, start);
+
+      store.update((value) => (value ?? 0) + 1);
+
+      expect(start).not.toHaveBeenCalled();
+      await expect(store.load()).resolves.toBe(1);
+      expect(start).toHaveBeenCalledTimes(1);
+    });
+
     it('only loads after being set', async () => {
       let isResolved = false;
       const myWritable = writable();
