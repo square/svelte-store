@@ -15,7 +15,7 @@ concurrency:
 jobs:
   test:
     if: github.ref == 'refs/heads/main'
-    uses: ./.github/workflows/test.yml
+    uses: $/.github/workflows/test.yml
 
   publish:
     if: github.repository == 'square/svelte-store'
@@ -30,7 +30,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: '24.16.0'
           registry-url: https://registry.npmjs.org
       - name: Check whether this version needs publishing
         id: release
@@ -60,7 +60,6 @@ jobs:
         run: |
           corepack enable
           corepack prepare yarn@1.22.22 --activate
-          npm install --global npm@11 --registry=https://registry.npmjs.org
       - run: yarn install --frozen-lockfile
         if: steps.release.outputs.publish == 'true'
       - name: Build and inspect release contents
