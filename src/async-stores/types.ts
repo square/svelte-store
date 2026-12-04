@@ -35,7 +35,7 @@ export interface AsyncWritable<T> extends Writable<T> {
 export type WritableLoadable<T> = Loadable<T> & AsyncWritable<T>;
 
 export interface AsyncStoreOptions<T> {
-  reloadable?: true;
+  reloadable?: boolean;
   trackState?: true;
   initial?: T;
 }

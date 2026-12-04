@@ -68,6 +68,16 @@ describe('asyncWritable', () => {
       expect(isReloadable(myAsyncDerived)).toBeFalsy();
     });
 
+    it('does not reload if explicitly not reloadable', () => {
+      const myAsyncDerived = asyncReadable(undefined, mockReload, {
+        reloadable: false,
+      });
+      myAsyncDerived.subscribe(vi.fn());
+
+      expect(myAsyncDerived.load()).resolves.toBe('first value');
+      expect(isReloadable(myAsyncDerived)).toBeFalsy();
+    });
+
     it('does reload if reloadable', async () => {
       const myAsyncDerived = asyncReadable(undefined, mockReload, {
         reloadable: true,
